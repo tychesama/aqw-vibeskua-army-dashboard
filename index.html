@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ultra Rare Monitor</title>
+<style>
+  :root{color-scheme:dark;--page:#111317;--sheet:#171a20;--line:#31363e;--ink:#edf0f3;--dim:#a6afbb;--mono:ui-monospace,Consolas,monospace}
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  body{margin:0;background:var(--page);color:var(--ink);font:14px/1.35 system-ui,sans-serif}
+  main{width:min(100% - 2rem,100rem);margin:clamp(1.2rem,4vw,3rem) auto}
+  header{display:flex;align-items:end;justify-content:space-between;gap:1rem;padding-bottom:.85rem;border-bottom:1px solid var(--line)}
+  .header-meta{display:flex;flex-wrap:wrap;justify-content:end;gap:.2rem 1rem;text-align:right}
+  h1,p{margin:0} h1{font-size:clamp(1.35rem,3vw,2rem);font-weight:620;letter-spacing:-.04em}
+  .summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem 1rem;margin:.75rem 0;color:var(--dim)}
+  .summary-side{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .sort{display:flex;align-items:center;gap:.45rem}
+  .sort select{font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:0;padding:.24rem .35rem}
+  #updated{font-variant-numeric:tabular-nums;white-space:nowrap}
+  #hint{margin:.8rem 0;color:var(--dim)}
+  .scroll{overflow-x:auto} .sheet{min-width:69rem;border-block:1px solid var(--line);--account-tracks:minmax(10rem,1.2fr) minmax(9rem,.95fr) minmax(7.5rem,.85fr) minmax(21rem,1.6fr) minmax(11.5rem,1.35fr) minmax(8rem,.9fr)}
+  .row{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--status-border,var(--line));margin-bottom:.25rem;background:var(--sheet);animation:arrive .4s ease-out}
+  .group-heading,.group-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .65rem}
+  .group-heading{padding:.45rem .85rem .35rem;border-bottom:1px solid var(--line);margin:0;color:var(--ink);font-size:.85rem;font-weight:620;animation:arrive .24s ease-out}
+  .group-heading:not(:first-child){margin-top:.5rem}
+  .group-heading small{color:var(--dim);font-weight:400}
+  .row[data-status=working]{--status-text:#82e6a4;--status-border:#315340}
+  .row[data-status=standby]{--status-fill:#593817;--status-text:#ffbc84;--status-border:#915e32}
+  .row[data-status=logged-out],.row[data-status=unreachable]{--status-fill:#462328;--status-text:#ff9da2;--status-border:#734148}
+  .row[data-status=unreachable] .band{color:var(--dim)}
+  .row::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+  .row[data-death]::after{box-shadow:inset 0 0 24px 2px #ff3344;background:#ff273e;animation:death 3s ease-out both}
+  @keyframes arrive{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+  @keyframes death{0%{opacity:.5}22%{opacity:.22}42%{opacity:.39}100%{opacity:0}}
+  .band{display:grid;grid-template-columns:var(--account-tracks);padding:0 .4rem}
+  .band+.band{border-top:1px solid #292e36}
+  .cell{min-width:0;padding:.38rem .55rem;display:block;text-align:center;align-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #292e36}
+  .cell.pieces,.cell.parts{display:flex;align-items:baseline;align-content:center;justify-content:center;gap:.68rem}
+  .cell.parts[data-field=uptime]{overflow-x:auto;scrollbar-width:none;justify-content:safe center}
+  [data-field=uptime]>span{flex:none}
+  .pieces>span,.parts>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .pieces>.duration{flex:none;font-variant-numeric:tabular-nums}
+  .cell:last-child{border-right:0} .primary{font-weight:650} .status{color:var(--status-text,var(--ink));font-weight:650}
+  .status-wrap{color:var(--status-text,var(--ink));font-weight:650;white-space:nowrap}
+  .working-dots{display:none;width:3ch;font-family:var(--mono);animation:working-dots 4s steps(3,end) infinite}
+  .row[data-status=working] .working-dots{display:inline-block}
+  @keyframes working-dots{0%{clip-path:inset(0 100% 0 0)}75%,100%{clip-path:inset(0 0 0 0)}}
+  .status-cell{background:var(--shared-place,var(--status-fill,transparent))}
+  .muted{color:var(--dim);font-size:.88rem} .metrics{font-variant-numeric:tabular-nums;font-size:.83rem}
+  [data-field=balance]>span:first-child{color:#ffc44d}
+  .command-phase{color:#c4d5f2;font-size:.8rem}
+  .operation-spinner:not([hidden]){display:inline-block;width:.85em;height:.85em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.06em;margin-right:.42em;animation:operation-spin .8s linear infinite}
+  @keyframes operation-spin{to{transform:rotate(1turn)}}
+  #command-meter{width:100%;height:.5rem;accent-color:#82e6a4}
+  button.log{font:inherit;font-size:.83rem;text-align:center;color:var(--dim);background:transparent;cursor:pointer;border:0;border-left:1px solid #292e36}
+  button.log:disabled{cursor:default} button.log:focus-visible{outline:2px solid #cad3df;outline-offset:-2px}
+  .logs{max-height:19rem;overflow:auto;border-top:1px solid var(--line);background:#13161a;margin:0;padding:.4rem .9rem .5rem 2.25rem;color:var(--ink);font:12px/1.65 var(--mono);overflow-wrap:anywhere}
+  .logs li+li{border-top:1px solid #292e36} .help{margin-top:.6rem;color:var(--dim);font-size:.79rem}
+  .toolbar,.log-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.38rem;color:var(--dim)}
+  .toolbar{margin-bottom:.65rem}
+  .legend{margin-top:.8rem;color:var(--dim)}
+  .legend summary{display:inline-block;color:var(--dim);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .legend summary:hover,.legend summary:focus-visible{color:var(--ink)}
+  .legend table{border-collapse:collapse;width:100%;margin-top:.45rem;background:var(--sheet);font-size:.8rem}
+  .legend td{padding:.5rem;border:1px solid var(--line);text-align:center}
+  .alarm-toggle,.acknowledge{font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:0;padding:.26rem .55rem;cursor:pointer}
+  .alarm-toggle[aria-pressed=true]{border-color:#7a88a0}
+  .alarm-toggle:focus-visible,.acknowledge:focus-visible{outline:2px solid #cad3df;outline-offset:2px}
+  .alert-dialog{position:fixed;inset:0;width:min(29rem,calc(100% - 2rem));height:fit-content;max-height:calc(100% - 2rem);margin:auto;padding:0;background:#1b1e25;color:var(--ink);border:1px solid #515966;border-radius:0;box-shadow:0 1rem 4rem #0008}
+  .alert-dialog[open]{animation:prompt-in .2s ease-out}
+  @keyframes prompt-in{from{opacity:0}to{opacity:1}}
+  .alert-dialog::backdrop{background:#090a0cbf}
+  .prompt-head,.prompt-foot{padding:.8rem 1rem}
+  .prompt-head h2{margin:0;font-size:1.05rem;font-weight:650}
+  .prompt-head p{margin-top:.3rem;color:var(--dim);font-size:.82rem}
+  .prompt-foot{display:flex;justify-content:end;border-top:1px solid var(--line)}
+  .acknowledge{padding:.35rem .75rem}
+  .command-actions{display:flex;flex-wrap:wrap;gap:.32rem;align-items:center}
+  .row-commands{justify-content:center;align-items:center;flex-wrap:nowrap}
+  .row-commands .command-phase{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .command-actions button{font:inherit;font-size:.78rem;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:0;padding:.22rem .45rem;cursor:pointer}
+  .command-actions button:disabled{opacity:.5;cursor:default}
+  :is(.command-actions button,.alarm-toggle,.acknowledge,button.log):not(:disabled):hover{background:#29333d;border-color:#687b90;color:#fff}
+  .command-actions button:focus-visible{outline:2px solid #cad3df;outline-offset:1px}
+  .row-commands button{display:inline-grid;place-items:center;width:1.8rem;height:1.8rem;padding:0}
+  .row-commands svg{width:1rem;height:1rem;pointer-events:none}
+  button.rate-cell{position:relative;isolation:isolate;font:inherit;color:inherit;background:transparent;border:0;border-right:1px solid #292e36;cursor:pointer}
+  .rate-cell::before{content:'';position:absolute;inset:0;background:#294537;z-index:-1;transform:scaleX(0);opacity:0;transition:transform .23s ease-out,opacity .18s ease-out}
+  .rate-cell:is(:hover,:focus-visible,[aria-expanded=true]){color:#adf0c5}
+  .rate-cell:is(:hover,:focus-visible,[aria-expanded=true])::before{transform:scaleX(1);opacity:1}
+  .rate-cell:focus-visible{outline:1px solid #82e6a4;outline-offset:-2px}
+  .rate-tooltip{position:fixed;z-index:10;width:min(14rem,calc(100vw - 1rem));padding:.64rem .72rem;background:#19241e;border:1px solid #426c54;color:var(--ink);font-size:.8rem;pointer-events:none;animation:rate-reveal .18s ease-out}
+  .rate-tooltip dl{display:grid;grid-template-columns:1fr auto;gap:.25rem .65rem;margin:.4rem 0}
+  .rate-tooltip dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  @keyframes rate-reveal{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+  .command-form label{display:block;margin:.7rem 0 .2rem;font-size:.82rem}
+  .command-form input{width:100%;padding:.45rem;background:var(--page);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit}
+  .command-form .prompt-foot{gap:.5rem}
+  .command-targets{max-height:7rem;overflow:auto;overflow-wrap:anywhere}
+  .command-result{border-top:1px solid var(--line);padding:.5rem .65rem;overflow-wrap:anywhere}
+  .alert-list{max-height:47dvh;overflow:auto;list-style:none;padding:0;margin:0}
+  .alert-item{border-top:1px solid var(--line);border-left:3px solid var(--notice);box-shadow:inset 8px 0 18px -13px var(--notice);padding:.62rem .8rem;overflow-wrap:anywhere}
+  @media(max-width:680px){
+    main{width:calc(100% - 1rem)}
+    .sheet{min-width:0;--account-tracks:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.94fr)}
+    .band{padding:0 .2rem}
+    .cell{padding:.3rem .35rem;font-size:.76rem}
+    .cell.pieces,.cell.parts{gap:0 .45rem}
+    .cell:nth-child(3n){border-right:0}
+    .row-commands{gap:.2rem}
+    .row-commands button{width:1.5rem;height:1.5rem;flex:none}
+    .muted{font-size:.74rem}
+    button.log{border-left:0;white-space:nowrap}
+  }
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}.rate-cell::before{transition:none}.row[data-death]::after{opacity:.22}}
+</style>
+<main>
+  <header><h1>Ultra Rare Monitor</h1><div class="header-meta muted"><span id="updated">Last updated —</span></div></header>
+  <div class="summary"><span id="state" role="status">Waiting for the dashboard…</span><div class="summary-side"><label class="sort">Sort <select id="sort"><option value="script" selected>Script</option><option value="location">Location</option><option value="name">Account name</option></select></label><button type="button" class="alarm-toggle" id="alarm-toggle" aria-pressed="false">Enable alarm</button></div></div>
+  <div class="toolbar">
+    <div class="command-actions" id="global-commands" hidden></div>
+    <div class="command-actions" id="baseline-tools" hidden><button id="reset-baseline" type="button" disabled>Reset performance baseline</button><span id="baseline-spinner" class="operation-spinner" aria-hidden="true" hidden></span><span id="baseline-message" role="status"></span></div>
+    <div class="command-actions" id="log-tools" hidden><button id="reset-logs" type="button" disabled>Reset collected logs</button><span id="reset-spinner" class="operation-spinner" aria-hidden="true" hidden></span><span id="reset-message" role="status"></span></div>
+  </div>
+  <noscript><p>Enable JavaScript to display live worker readings.</p></noscript>
+  <p id="hint" hidden></p>
+  <div class="scroll" tabindex="0" aria-label="Account rows">
+    <section id="workers" class="sheet" aria-label="Workers" hidden></section>
+  </div>
+  <dialog id="alert-dialog" class="alert-dialog" aria-labelledby="alert-title" aria-describedby="alert-description">
+    <div class="prompt-head"><h2 id="alert-title">Army alert</h2><p id="alert-description">Review and acknowledge the latest events.</p></div>
+    <ul id="alert-list" class="alert-list" aria-live="polite"></ul>
+    <form method="dialog" class="prompt-foot"><button type="submit" class="acknowledge" autofocus>Acknowledge</button></form>
+  </dialog>
+  <dialog id="command-dialog" class="alert-dialog" aria-labelledby="command-title">
+    <form id="command-form" class="command-form">
+      <div class="prompt-head"><h2 id="command-title"></h2><p id="command-summary"></p><p id="command-targets" class="command-targets"></p>
+        <div id="command-auth"><label for="command-secret">Dashboard command passphrase</label><input id="command-secret" type="password" autocomplete="off" spellcheck="false" maxlength="128" required></div>
+        <p><span id="command-spinner" class="operation-spinner" aria-hidden="true" hidden></span><span id="command-progress" role="status"></span></p>
+        <progress id="command-meter" aria-label="Accounts processed" hidden></progress>
+      </div>
+      <ul id="command-results" class="alert-list" hidden></ul>
+      <div class="prompt-foot"><button type="button" id="command-close" class="acknowledge">Cancel</button><button type="submit" id="command-send" class="acknowledge">Confirm</button></div>
+    </form>
+  </dialog>
+  <template id="row-template"><article class="row">
+    <div class="band">
+      <span class="cell pieces"><span class="primary" data-field="username"></span><span class="muted" data-field="class"></span></span>
+      <span class="cell pieces status-cell"><span class="status-wrap"><span class="status" data-field="status"></span><span class="working-dots" aria-hidden="true">...</span></span><span class="muted duration" data-field="age"></span></span>
+      <span class="cell" data-field="server"></span>
+      <span class="cell" data-field="script"></span>
+      <span class="cell location" data-field="location"></span>
+      <div class="cell command-actions row-commands" hidden></div>
+    </div>
+    <div class="band metrics">
+      <span class="cell" data-field="balance"></span>
+      <span class="cell" data-field="counts"></span>
+      <span class="cell" data-field="quests"></span>
+      <span class="cell" data-field="uptime"></span>
+      <button type="button" class="cell rate-cell" data-field="rates" aria-expanded="false" aria-controls="hourly-rates"></button>
+      <button type="button" class="cell log" data-field="log" aria-expanded="false"></button>
+    </div>
+    <ol class="logs" hidden tabindex="0" aria-label="Recent script logs"></ol>
+  </article></template>
+  <details class="legend"><summary>Legend</summary>
+    <div class="scroll"><table aria-label="Example account record and field names"><tbody>
+      <tr><td>Username · Class / rank</td><td>Status · Time in state</td><td>Server · Relogs</td><td>Script · State · Runtime</td><td>Map · Cell</td><td>Relogin · Stop · Reset</td></tr>
+      <tr><td>AC · Gold balance</td><td>Kills · Deaths</td><td>Quest completions · Drops</td><td>Uptime · Last Drop · Last Death</td><td title="Net gold balance change, kills and completed quests per minute">Net GPM · KPM · QPM</td><td>Account logs</td></tr>
+    </tbody></table></div>
+  </details>
+</main>
+<div id="hourly-rates" class="rate-tooltip" role="tooltip" hidden>
+  <strong>Projected per hour</strong>
+  <dl><dt>Net gold</dt><dd id="hourly-gold"></dd><dt>Kills</dt><dd id="hourly-kills"></dd><dt>Quest completions</dt><dd id="hourly-quests"></dd></dl>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const displayName = value => String(value ?? '—').toUpperCase();
+  const logClock = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'});
+  function logTime(value) {
+    if (!/(?:Z|[+-]\d\d:\d\d)$/.test(value || '')) return '';
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? logClock.format(date) : '';
+  }
+  const labels = {unconfigured:'No worker configured',waiting:'Looking for workers',no_workers:'No workers found',discovery_error:'Worker discovery unavailable',unreachable:'Worker unavailable',partial:'Some workers are unreachable',stale:'Showing last known readings',dashboard_error:'Dashboard unavailable'};
+  const hints = {unconfigured:'Run the dashboard inside Windows to discover VibeSkua workers.',no_workers:'Open a VibeSkua tab and check that Remote Control Server is enabled.',discovery_error:'Windows could not list the worker ports.',unreachable:'Check that VibeSkua workers are running with Remote Control Server enabled.'};
+  const scripts = {running:'Running',paused:'Paused',stopped:'Stopped',loaded:'Loaded'};
+  const palette = ['#87a8ff','#65d6bd','#cb91fe','#f7ce6c','#72c9ff','#ef9fc9','#b8d57e','#f1ae81','#aba5ff','#81d6e8','#e4a6a9','#ced889'];
+  const views = new Map();
+  const headings = new Map();
+  const stateNames = {working:'Working',standby:'Standby','logged-out':'Logged Out',unreachable:'Unreachable'};
+  const collator = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  let lastUpdated = null;
+  let feedAvailable = false;
+  let cached = null;
+  let resetAllowed = false;
+  let resetPending = false;
+  let resetTimer;
+  let baselinePending = false;
+  let lastReset = null;
+  let alarm = null;
+  let alarmEnabled = false;
+  let lastAlarm = -Infinity;
+  let commandsEnabled = false;
+  let commandRunning = false;
+  let pendingCommand = null;
+  const num = new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
+  const number = v => typeof v === 'number' ? num.format(v) : '—';
+  const text = v => typeof v === 'string' && v.trim() ? v : '—';
+  function duration(seconds) {
+    if (seconds == null) return '—';
+    if (seconds < 60) return `${seconds}s`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+    return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`;
+  }
+  function locationKey(row) {
+    const d = row.client;
+    if (row.state !== 'fresh' || d.game_state !== 'reported_online' || !d.map || !d.cell || /^(unknown|none)$/i.test(d.map)) return '';
+    return JSON.stringify([d.server?.trim().toLowerCase() || '',d.map.trim().toLowerCase(),d.room_id || null,d.cell.trim().toLowerCase()]);
+  }
+  function compareLocations(a,b) {
+    if (!a.location || !b.location) return Number(!a.location) - Number(!b.location);
+    const [as,am,ar,ac] = JSON.parse(a.location), [bs,bm,br,bc] = JSON.parse(b.location);
+    return collator.compare(am,bm) || (ar ?? 0) - (br ?? 0) || collator.compare(ac,bc) || collator.compare(as,bs) || a.location.localeCompare(b.location);
+  }
+  function groupTitle(item,mode) {
+    const d = item.row.client;
+    if (mode === 'script') return [item.script ? d.script : 'No script'];
+    if (!item.location) return ['Location unavailable'];
+    return [d.map,d.cell,d.server].filter(Boolean);
+  }
+  function ring() {
+    if (!alarmEnabled || alarm?.state !== 'running') return;
+    const now = performance.now();
+    if (now - lastAlarm < 900) return;
+    lastAlarm = now;
+    const start = alarm.currentTime + .025;
+    [840,1120,840].forEach((pitch,index) => {
+      const note = alarm.createOscillator(), volume = alarm.createGain();
+      const at = start + index * .22;
+      note.type = 'triangle'; note.frequency.value = pitch;
+      volume.gain.setValueAtTime(.001,at);
+      volume.gain.exponentialRampToValueAtTime(.27,at + .018);
+      volume.gain.exponentialRampToValueAtTime(.001,at + .17);
+      note.connect(volume); volume.connect(alarm.destination);
+      note.onended = () => { note.disconnect(); volume.disconnect(); };
+      note.start(at); note.stop(at + .18);
+    });
+  }
+  function setAlarmEnabled(enabled) {
+    alarmEnabled = enabled;
+    $('alarm-toggle').setAttribute('aria-pressed',String(enabled));
+    $('alarm-toggle').textContent = enabled ? 'Mute alarm' : 'Enable alarm';
+  }
+  function showAlert(message,color) {
+    const list = $('alert-list'), prompt = $('alert-dialog');
+    if (!prompt.open) list.replaceChildren();
+    while (list.children.length >= 30) list.firstElementChild.remove();
+    const item = document.createElement('li');
+    item.className = 'alert-item'; item.style.setProperty('--notice',color); item.textContent = message;
+    list.append(item);
+    if (!prompt.open) prompt.showModal();
+    ring();
+  }
+  const actionNames = {login:'Relogin',stop:'Stop',reset:'Reset'};
+  const actionIcons = {login:'M10 4H5v16h5M10 12h10m-4-4 4 4-4 4',stop:'M6 6h12v12H6z',reset:'M4 11a8 8 0 1 1 2 6M4 5v6h6'};
+  const ownPending = new Set();
+  function phaseFor(row) { return cached?.command_status?.phases?.[row.worker_id] || (ownPending.has(row.worker_id) ? 'Queued…' : ''); }
+  function eligibility(action,row) {
+    if (row.state !== 'fresh') return 'Account is unreachable';
+    if (row.duplicate_worker) return 'Multiple workers report this account; close the extra VibeSkua tab';
+    if (phaseFor(row)) return 'This account has a command in progress or settling';
+    if (action !== 'stop' && !row.client.script?.trim()) return 'No script loaded';
+    if (action !== 'login' && row.client.game_state !== 'reported_online') return 'Not in game';
+    return '';
+  }
+  function addActions(container,scope) {
+    for (const action of Object.keys(actionNames)) {
+      const button = document.createElement('button'); button.type = 'button';
+      button.dataset.action = action;
+      button.textContent = action === 'stop' ? (scope === 'group' ? 'Stop & Home' : 'Stop') : actionNames[action] + (scope === 'row' ? '' : ' all');
+      if (action === 'stop') button.setAttribute('aria-label','Stop & Home' + (scope === 'all' ? ' all accounts' : scope === 'group' ? ' in this group' : ''));
+      if (scope === 'row') {
+        const label = button.getAttribute('aria-label') || button.textContent;
+        button.setAttribute('aria-label',label);
+        button.dataset.label = label;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        for (const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'})) svg.setAttribute(key,value);
+        const path = document.createElementNS(svg.namespaceURI,'path');
+        path.setAttribute('d',actionIcons[action]); svg.append(path); button.replaceChildren(svg);
+      }
+      button.addEventListener('click',() => openCommand(action,scope,container.commandRows || []));
+      container.append(button);
+    }
+  }
+  function syncActions(container,scope,rows) {
+    const targets = rows.filter(row => !!row.worker_id);
+    container.commandRows = targets;
+    container.hidden = scope !== 'all' && (!commandsEnabled || !targets.length);
+    if (container.hidden) return;
+    if (!container.children.length) {
+      addActions(container,scope);
+      const phase = document.createElement('span'); phase.className = 'command-phase'; phase.setAttribute('aria-live','polite'); container.append(phase);
+    }
+    const busy = commandRunning || cached?.command_status?.busy;
+    const remoteHttp = location.protocol === 'http:' && !/^127\./.test(location.hostname);
+    const locked = remoteHttp ? 'Game controls need trusted HTTPS from this device.' : 'Game controls require command mode.';
+    const phase = scope === 'row' ? phaseFor(targets[0]) : !commandsEnabled ? locked : scope === 'all' && busy ? 'Command batch in progress…' : '';
+    if (container.lastChild.textContent !== phase) container.lastChild.textContent = phase;
+    container.lastChild.hidden = !phase;
+    for (const button of container.querySelectorAll('button')) {
+      const reason = !commandsEnabled ? locked : !feedAvailable ? 'Dashboard unavailable' : busy ? 'A command batch is in progress' : !targets.length ? 'No accounts available' : targets.some(row => !eligibility(button.dataset.action,row)) ? '' : eligibility(button.dataset.action,targets[0]);
+      button.disabled = !!reason; button.title = [button.dataset.label,reason].filter(Boolean).join(' — ');
+    }
+  }
+  function openCommand(action,scope,rows) {
+    if (!commandsEnabled || commandRunning || cached?.command_status?.busy || !feedAvailable) return;
+    const unavailable = rows.filter(row => eligibility(action,row)).length;
+    rows = rows.filter(row => !eligibility(action,row));
+    if (!rows.length) return;
+    pendingCommand = {action,rows:[...rows]};
+    const title = actionNames[action];
+    const count = rows.length;
+    $('command-title').textContent = `${title} ${scope === 'row' ? displayName(rows[0].client.username) : scope === 'group' ? 'group' : 'all accounts'}`;
+    $('command-summary').textContent = {login:'Reconnects even if already logged in, then runs the same loaded script after reconnect is confirmed.',reset:'Stops the script, sends the account home, then starts the same script once arrival is observed. Performance stats are not reset.',stop:'Stops each running script, then sends the account to its own house without restarting.'}[action];
+    $('command-targets').textContent = `${count} selected: ${rows.map(row => displayName(row.client.username)).join(', ')}. ${unavailable ? `${unavailable} not eligible and excluded. ` : ''}Each target will be checked again.`;
+    $('command-progress').textContent = '';
+    $('command-results').hidden = true;
+    $('command-results').replaceChildren();
+    $('command-auth').hidden = $('command-send').hidden = false;
+    $('command-send').disabled = $('command-close').disabled = false;
+    $('command-close').textContent = 'Cancel';
+    $('command-secret').value = '';
+    $('command-dialog').showModal();
+    $('command-secret').focus();
+  }
+  function tickClocks() {
+    const now = performance.now();
+    const elapsed = since => Math.max(0,Math.floor((now-since)/1000));
+    const label = lastUpdated == null ? 'Last updated —' : `Last updated ${duration(elapsed(lastUpdated))} ago`;
+    if ($('updated').textContent !== label) $('updated').textContent = label;
+    for (const view of views.values()) {
+      if (view.since == null) continue;
+      const age = elapsed(view.since), tag = duration(age);
+      if (view.fields.age.textContent !== tag) view.fields.age.textContent = tag;
+      if (feedAvailable && lastUpdated != null && elapsed(lastUpdated) < 10 && view.status === 'standby' && view.standbySince != null && elapsed(view.standbySince) >= 180 && !view.standbyAlerted) {
+        view.standbyAlerted = true;
+        showAlert(`${view.fields.username.textContent} has been on standby for ${duration(age)}.`,'#ff8c29');
+      }
+    }
+  }
+  function groupColors(rows) {
+    const counts = new Map();
+    for (const row of rows) {
+      const key = locationKey(row);
+      if (key) counts.set(key,(counts.get(key) || 0) + 1);
+    }
+    const colors = new Map(), taken = new Set();
+    for (const key of [...counts.keys()].sort()) {
+      if (counts.get(key) < 2) continue;
+      const hash = [...key].reduce((n,c) => (Math.imul(31,n) + c.charCodeAt(0)) >>> 0,0);
+      let slot = hash % palette.length;
+      while (taken.has(slot) && taken.size < palette.length) slot = (slot + 1) % palette.length;
+      taken.add(slot); colors.set(key,palette[slot]);
+    }
+    return colors;
+  }
+  let rateAnchor = null, ratePinned = false;
+  function closeRates() {
+    rateAnchor?.setAttribute('aria-expanded','false');
+    rateAnchor?.removeAttribute('aria-describedby');
+    rateAnchor = null; ratePinned = false; $('hourly-rates').hidden = true;
+  }
+  function updateRates() {
+    if (!rateAnchor) return;
+    if (!rateAnchor.isConnected) return closeRates();
+    const tip = $('hourly-rates'), bounds = rateAnchor.getBoundingClientRect();
+    if (bounds.bottom <= 0 || bounds.top >= innerHeight || bounds.right <= 0 || bounds.left >= innerWidth) return closeRates();
+    for (const [id,value] of Object.entries(rateAnchor.hourly || {})) $(id).textContent = Number.isFinite(value) ? number(value * 60) : '—';
+    const width = tip.offsetWidth, height = tip.offsetHeight;
+    const above = bounds.top - height - 6;
+    tip.style.left = `${Math.max(8,Math.min(innerWidth-width-8,bounds.left+(bounds.width-width)/2))}px`;
+    tip.style.top = `${above >= 8 ? above : Math.max(8,Math.min(bounds.bottom+6,innerHeight-height-8))}px`;
+  }
+  function showRates(cell,pin = false) {
+    if (rateAnchor !== cell) closeRates();
+    rateAnchor = cell; ratePinned ||= pin;
+    cell.setAttribute('aria-expanded','true'); cell.setAttribute('aria-describedby','hourly-rates');
+    $('hourly-rates').hidden = false; updateRates();
+  }
+  document.addEventListener('click',event => { if (rateAnchor && !rateAnchor.contains(event.target)) closeRates(); });
+  document.addEventListener('keydown',event => { if (event.key === 'Escape' && rateAnchor) closeRates(); });
+  window.addEventListener('scroll',updateRates,true);
+  window.addEventListener('resize',updateRates);
+  function makeView() {
+    const node = $('row-template').content.firstElementChild.cloneNode(true);
+    const fields = Object.fromEntries([...node.querySelectorAll('[data-field]')].map(el => [el.dataset.field,el]));
+    const list = node.querySelector('.logs');
+    const rates = fields.rates;
+    rates.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse' && !ratePinned) showRates(rates); });
+    rates.addEventListener('pointerleave',() => { if (rateAnchor === rates && !ratePinned && !rates.matches(':focus-visible')) closeRates(); });
+    rates.addEventListener('focus',() => { if (rates.matches(':focus-visible')) showRates(rates); });
+    rates.addEventListener('blur',() => { if (rateAnchor === rates && !ratePinned) closeRates(); });
+    rates.addEventListener('click',() => { if (rateAnchor === rates && ratePinned) closeRates(); else showRates(rates,true); });
+    fields.log.addEventListener('click', () => {
+      list.hidden = !list.hidden;
+      fields.log.setAttribute('aria-expanded',String(!list.hidden));
+    });
+    return {node,fields,list,actions:node.querySelector('.row-commands'),logKey:null,deaths:null,deathTimer:null,status:null,since:null,coinSample:null,standbySince:null,standbyAlerted:false,move:null};
+  }
+  function paint(view,row,color,online) {
+    const d = row.client;
+    const status = row.state !== 'fresh' ? 'unreachable' : d.game_state === 'reported_offline' ? 'logged-out' :
+      d.game_state === 'reported_online' && d.script_state === 'running' ? 'working' : 'standby';
+    const now = performance.now();
+    const observedAge = d.worker_status === status ? d.worker_status_age_seconds :
+      status === 'logged-out' ? d.offline_age_seconds : status === 'unreachable' ? d.unreachable_age_seconds : null;
+    if (online && view.status !== status) {
+      view.standbySince = status === 'standby' && view.status === 'working' ? now : null;
+      view.since = now - 1000 * (observedAge ?? 0);
+      view.status = status;
+      view.standbyAlerted = false;
+    } else if (online && observedAge != null && view.since != null) {
+      view.since = Math.min(view.since,now - 1000 * observedAge);
+    }
+    if (!online || row.state !== 'fresh' || d.game_state !== 'reported_online') view.standbySince = null;
+    if (!online || row.state !== 'fresh' || d.game_state !== 'reported_online' || !Number.isSafeInteger(d.coins) || d.coins <= 0) {
+      view.coinSample = null;
+    } else {
+      const before = view.coinSample;
+      if (before && before.worker === row.worker_id && before.relogins === d.relogins && now - before.at < 15000 && d.coins > before.balance) {
+        showAlert(`${displayName(d.username)} AC balance +${number(d.coins - before.balance)} (${number(d.coins)} total).`,'#ffc44d');
+      }
+      view.coinSample = {worker:row.worker_id,relogins:d.relogins,balance:d.coins,at:now};
+    }
+    view.node.dataset.status = online ? status : 'unreachable';
+    const val = (key,value) => { const el = view.fields[key]; if (el.textContent !== value) el.textContent = value; el.title = value; };
+    const parts = (key,...values) => {
+      const el = view.fields[key], title = values.join('  ');
+      if (el.dataset.display === title) return;
+      el.dataset.display = title;
+      if (key !== 'rates') el.title = title;
+      el.classList.add('parts');
+      el.replaceChildren(...values.map(value => { const span = document.createElement('span'); span.textContent = value; return span; }));
+    };
+    val('username',displayName(d.username));
+    if (row.duplicate_worker) view.fields.username.title += ' — Multiple workers report this account. Game commands are disabled.';
+    val('class',d.class_name && d.class_name !== 'None' ? `${d.class_name}${d.class_rank == null ? '' : ` R${d.class_rank}`}` : '');
+    val('status',online ? stateNames[status] : 'Last known');
+    parts('server',text(d.server),`Relogs ${number(d.relogins)}`);
+    parts('script',text(d.script),scripts[d.script_state] || '—',duration(d.script_run_seconds));
+    parts('location',text(d.map),text(d.cell));
+    parts('balance',`AC ${number(d.coins)}`,`Gold ${number(d.gold)}`);
+    const metrics = cached?.performance_generation > 0 ? (d.performance || {}) : d;
+    parts('counts',`Kills ${number(metrics.kills)}`,`Deaths ${number(metrics.deaths)}`);
+    parts('quests',`Quests ${number(metrics.quests_completed)}`,`Drops ${number(metrics.drops)}`);
+    parts('uptime',`Uptime ${duration(metrics.uptime_seconds)}`,`Last Drop ${d.last_drop_age_seconds == null ? '—' : `${duration(d.last_drop_age_seconds)} ago`}`,`Last death ${d.last_death_age_seconds == null ? '—' : `${duration(d.last_death_age_seconds)} ago`}`);
+    parts('rates',`Net GPM ${number(metrics.net_gpm)}`,`KPM ${number(metrics.kills_per_minute)}`,`QPM ${number(metrics.quests_per_minute)}`);
+    view.fields.rates.hourly = {'hourly-gold':metrics.net_gpm,'hourly-kills':metrics.kills_per_minute,'hourly-quests':metrics.quests_per_minute};
+    if (color) view.node.style.setProperty('--shared-place',`${color}40`);
+    else view.node.style.removeProperty('--shared-place');
+    if (row.state === 'fresh' && d.last_death_age_seconds != null && d.last_death_age_seconds <= 7 && view.deaths !== d.deaths) {
+      clearTimeout(view.deathTimer);
+      view.node.removeAttribute('data-death');
+      void view.node.offsetWidth;
+      view.node.setAttribute('data-death','');
+      view.deathTimer = setTimeout(() => view.node.removeAttribute('data-death'),3000);
+    }
+    view.deaths = d.deaths;
+    const lines = Array.isArray(d.logs) ? d.logs : [];
+    val('log',lines.length ? `Log ${d.log_total ?? lines.length} ▾ ${lines.at(-1)}` : Array.isArray(d.logs) ? 'No new logs' : 'Logs off');
+    view.fields.log.disabled = !lines.length;
+    if (!lines.length) { view.list.hidden = true; view.fields.log.setAttribute('aria-expanded','false'); }
+    const logKey = JSON.stringify([lines,d.log_seen_at]);
+    if (logKey !== view.logKey) {
+      view.logKey = logKey;
+      const offset = view.list.scrollTop;
+      view.list.replaceChildren(...lines.slice().reverse().map((line,i) => {
+        const seen = d.log_seen_at?.[lines.length - 1 - i];
+        const node = document.createElement('li');
+        const time = logTime(seen);
+        node.textContent = time ? `${time} · ${line}` : line;
+        if (time) node.title = 'Time the dashboard first saw this line, in your browser’s time zone';
+        return node;
+      }));
+      view.list.scrollTop = offset;
+    }
+  }
+  function render({ state, sample_age_seconds, client, clients, logs_enabled, logs_reset_at, performance_generation }) {
+    const rows = [...(clients || (client ? [{state,sample_age_seconds,client}] : []))];
+    const online = state !== 'dashboard_error';
+    $('state').textContent = state === 'fresh' ? '' : labels[state] || 'Unknown status';
+    syncActions($('global-commands'),'all',rows);
+    $('hint').hidden = !hints[state]; $('hint').textContent = hints[state] || '';
+    $('workers').hidden = !rows.length;
+    $('baseline-tools').hidden = performance_generation == null;
+    $('reset-baseline').disabled = !resetAllowed || !online || !rows.length || baselinePending;
+    $('reset-baseline').setAttribute('aria-description', performance_generation > 0 ? 'Showing performance since baseline' : 'Showing original counters and rolling rates');
+    $('reset-baseline').title = !resetAllowed ? 'Reset unavailable from this address' : '';
+    $('log-tools').hidden = !logs_enabled;
+    $('reset-logs').disabled = !resetAllowed || !online || resetPending;
+    if (commandRunning && !$('command-spinner').hidden && !$('command-send').hidden && pendingCommand) {
+      const stages = pendingCommand.rows.map(row => [displayName(row.client.username),cached?.command_status?.phases?.[row.worker_id]]).filter(([,stage]) => stage && stage !== 'Queued…' && stage !== 'Settling…');
+      const batch = stages.length && cached?.command_status?.batch;
+      if (batch?.total === pendingCommand.rows.length) {
+        $('command-meter').max = batch.total;
+        $('command-meter').value = batch.completed;
+      }
+      if (stages.length) {
+        const progress = batch ? `${batch.completed} of ${batch.total} processed · ` : '';
+        $('command-progress').textContent = progress + stages.map(([name,stage]) => `${name}: ${stage}`).join(' · ');
+      }
+    }
+    if (resetPending && logs_reset_at && logs_reset_at !== lastReset) {
+      finishReset('Collected history cleared.');
+    }
+    if (logs_enabled) lastReset = logs_reset_at;
+    const mode = $('sort').value, duplicates = new Map();
+    const items = rows.map(row => {
+      const name = row.client.username.toLowerCase();
+      const duplicate = duplicates.get(name) || 0;
+      duplicates.set(name,duplicate + 1);
+      return {row,name,key:`${name}\u0000${duplicate}`,script:row.client.script?.trim().toLowerCase() || '',location:locationKey(row)};
+    });
+    items.sort((a,b) => {
+      if (mode === 'script') {
+        const scriptOrder = Number(!a.script) - Number(!b.script) || collator.compare(a.script,b.script) || a.script.localeCompare(b.script);
+        if (scriptOrder) return scriptOrder;
+      }
+      if (mode !== 'name') { const place = compareLocations(a,b); if (place) return place; }
+      return a.row.client.username.localeCompare(b.row.client.username);
+    });
+    const sheet = $('workers'), colors = groupColors(rows), used = new Set(), usedHeadings = new Set(), order = [];
+    const groupKey = item => mode === 'script' ? item.script : item.location;
+    const groupRows = new Map();
+    for (const item of items) {
+      const key = groupKey(item);
+      if (!groupRows.has(key)) groupRows.set(key,[]);
+      groupRows.get(key).push(item.row);
+    }
+    let previousGroup = null;
+    for (const item of items) {
+      const group = groupKey(item);
+      if (mode !== 'name' && group !== previousGroup) {
+        const key = `${mode}:${group}`;
+        if (!headings.has(key)) {
+          const heading = document.createElement('h2'); heading.className = 'group-heading';
+          const title = document.createElement('span'); title.className = 'group-title';
+          const actions = document.createElement('span'); actions.className = 'command-actions';
+          heading.append(title,document.createElement('small'),actions);
+          headings.set(key,heading);
+        }
+        const heading = headings.get(key), members = groupRows.get(group), size = members.length;
+        const title = groupTitle(item,mode);
+        const titleKey = JSON.stringify(title);
+        if (heading.dataset.title !== titleKey) {
+          heading.dataset.title = titleKey;
+          heading.firstChild.replaceChildren(...title.map(value => { const part = document.createElement('span'); part.textContent = value; return part; }));
+        }
+        heading.children[1].textContent = `${size} ${size === 1 ? 'account' : 'accounts'}`;
+        syncActions(heading.lastChild,'group',members);
+        order.push(heading); usedHeadings.add(key); previousGroup = group;
+      }
+      used.add(item.key);
+      if (!views.has(item.key)) views.set(item.key,makeView());
+      const view = views.get(item.key);
+      paint(view,item.row,online ? colors.get(item.location) : null,online);
+      syncActions(view.actions,'row',[item.row]);
+      order.push(view.node);
+    }
+    const changed = order.length !== sheet.children.length || order.some((node,i) => node !== sheet.children[i]);
+    const motion = changed && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const starts = new Map();
+    if (motion) for (const view of views.values()) {
+      if (view.node.isConnected) starts.set(view,view.node.getBoundingClientRect().top);
+      view.move?.cancel();
+    }
+    for (const [key,view] of views) if (!used.has(key)) {
+      clearTimeout(view.deathTimer); view.node.remove(); views.delete(key);
+    }
+    for (const [key,node] of headings) if (!usedHeadings.has(key)) { node.remove(); headings.delete(key); }
+    if (changed) order.forEach((node,i) => {
+      if (sheet.children[i] !== node) sheet.insertBefore(node,sheet.children[i] || null);
+    });
+    if (motion) for (const [view,start] of starts) {
+      if (!view.node.isConnected) continue;
+      const offset = start - view.node.getBoundingClientRect().top;
+      if (Math.abs(offset) > 3) view.move = view.node.animate([{transform:`translateY(${offset}px)`},{transform:'translateY(0)'}],{duration:280,easing:'ease-out'});
+    }
+    updateRates();
+    tickClocks();
+  }
+  async function poll(initial = false, schedule = true) {
+    const began = performance.now();
+    if (initial || !document.hidden) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(),4000);
+      try {
+        const response = await fetch('/api/snapshot',{cache:'no-store',signal:controller.signal});
+        if (!response.ok) throw new Error('No dashboard response');
+        cached = await response.json();
+        lastUpdated = performance.now(); feedAvailable = true; render(cached);
+      } catch {
+        feedAvailable = false;
+        render({...cached,state:'dashboard_error'});
+      } finally { clearTimeout(timeout); }
+    }
+    if (schedule) setTimeout(poll,Math.max(0,5000 - (performance.now() - began)));
+  }
+  $('sort').addEventListener('change',() => { if (cached) render(feedAvailable ? cached : {...cached,state:'dashboard_error'}); });
+  setInterval(tickClocks,1000);
+  $('command-close').addEventListener('click',() => {
+    if (!commandRunning) { pendingCommand = null; $('command-secret').value = ''; $('command-dialog').close(); }
+  });
+  $('command-dialog').addEventListener('cancel',event => { if (commandRunning) event.preventDefault(); });
+  $('command-dialog').addEventListener('close',() => {
+    if (!$('command-dialog').open) { $('command-secret').value = ''; pendingCommand = null; }
+  });
+  $('command-form').addEventListener('submit',async event => {
+    event.preventDefault();
+    if (!pendingCommand || commandRunning || cached?.command_status?.busy || !feedAvailable) return;
+    const {action,rows} = pendingCommand;
+    const input = $('command-secret');
+    const passphrase = input.value; input.value = '';
+    if (!/^[\x20-\x7e]{12,128}$/.test(passphrase)) {
+      $('command-progress').textContent = 'Enter the command passphrase from the dashboard launcher.';
+      input.focus(); return;
+    }
+    commandRunning = true;
+    rows.forEach(row => ownPending.add(row.worker_id));
+    $('command-send').disabled = $('command-close').disabled = true;
+    $('command-progress').textContent = `${rows.length} ${rows.length === 1 ? 'account' : 'accounts'} queued. Processing one at a time…`;
+    $('command-spinner').hidden = false;
+    $('command-meter').removeAttribute('value');
+    $('command-meter').hidden = rows.length < 2;
+    if (cached) render(cached);
+    const names = new Map(rows.map(row => [row.worker_id,row.client.username]));
+    try {
+      const response = await fetch('/api/commands',{method:'POST',headers:{'Content-Type':'application/json','X-Dashboard-Command':`Bearer ${passphrase}`},body:JSON.stringify({action,targets:rows.map(row => row.worker_id)})});
+      if (!response.ok) {
+        const reasons = {400:'The command or selection is invalid.',401:'Passphrase not accepted.',403:'Commands are unavailable on this connection.',409:'Another command batch is running.'};
+        throw new Error(reasons[response.status] || 'No confirmed result. Verify worker state before trying again.');
+      }
+      const {results} = await response.json();
+      $('command-results').replaceChildren(...results.map(result => {
+        const node = document.createElement('li'); node.className = 'command-result';
+        node.textContent = `${displayName(result.username || names.get(result.worker_id) || 'Worker')}: ${result.message}`;
+        return node;
+      }));
+      $('command-results').hidden = false;
+      $('command-auth').hidden = $('command-send').hidden = true;
+      $('command-close').textContent = 'Done';
+      $('command-progress').textContent = 'Batch finished. Check each result.';
+    } catch (error) {
+      $('command-progress').textContent = error instanceof Error && error.message !== 'Failed to fetch' ? error.message : 'Connection lost; some commands may have run. Check worker state before trying again.';
+    } finally {
+      $('command-spinner').hidden = $('command-meter').hidden = true;
+      await poll(true,false);
+      ownPending.clear();
+      commandRunning = false;
+      $('command-send').disabled = $('command-close').disabled = false;
+      if (cached) render(feedAvailable ? cached : {...cached,state:'dashboard_error'});
+    }
+  });
+  const clearAlerts = () => $('alert-list').replaceChildren();
+  $('alert-dialog').querySelector('form').addEventListener('submit',clearAlerts);
+  $('alert-dialog').addEventListener('cancel',clearAlerts);
+  $('alert-dialog').addEventListener('close',() => { if (!$('alert-dialog').open) clearAlerts(); });
+  $('alarm-toggle').addEventListener('click',async () => {
+    if (alarmEnabled) { setAlarmEnabled(false); return; }
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      alarm ||= new Audio();
+      if (alarm.state !== 'running') await alarm.resume();
+      if (alarm.state !== 'running') throw new Error('Audio not allowed');
+      setAlarmEnabled(true);
+      lastAlarm = -Infinity;
+      ring();
+    } catch {
+      setAlarmEnabled(false);
+      $('alarm-toggle').textContent = 'Alarm unavailable';
+    }
+  });
+  function finishReset(message) {
+    clearTimeout(resetTimer);
+    resetPending = false;
+    $('reset-spinner').hidden = true;
+    $('reset-logs').disabled = !resetAllowed || !feedAvailable;
+    $('reset-message').textContent = message;
+  }
+  $('reset-baseline').addEventListener('click', async () => {
+    if (!resetAllowed || baselinePending || !feedAvailable) return;
+    if (!window.confirm('Start a new performance baseline for all accounts? This resets displayed kills, deaths, quests, drops, uptime and rates only. It does not change VibeSkua, balances, or logs.')) return;
+    $('reset-baseline').disabled = baselinePending = true;
+    $('baseline-spinner').hidden = false;
+    $('baseline-message').textContent = 'Resetting performance baseline…';
+    try {
+      const response = await fetch('/api/performance/reset',{method:'POST',headers:{'X-Baseline-Reset':'confirmed'},signal:AbortSignal.timeout(4000)});
+      if (!response.ok) throw new Error('Baseline reset refused. Check dashboard access.');
+      const {performance_generation} = await response.json();
+      await poll(true,false);
+      $('baseline-message').textContent = feedAvailable && cached?.performance_generation >= performance_generation ? 'New baseline started.' : 'Reset accepted. Waiting for a fresh snapshot.';
+    } catch (error) {
+      $('baseline-message').textContent = error.message === 'Baseline reset refused. Check dashboard access.' ? error.message : 'Baseline reset not confirmed. Check the dashboard before retrying.';
+    } finally {
+      baselinePending = false;
+      $('baseline-spinner').hidden = true;
+      if (cached) render(feedAvailable ? cached : {...cached,state:'dashboard_error'});
+    }
+  });
+  $('reset-logs').addEventListener('click', async () => {
+    if (!resetAllowed || resetPending || !feedAvailable) return;
+    if (!window.confirm('Clear the captured log history and total for all accounts? VibeSkua and game stats won’t change.')) return;
+    $('reset-logs').disabled = resetPending = true;
+    $('reset-spinner').hidden = false;
+    $('reset-message').textContent = 'Requesting reset…';
+    try {
+      const response = await fetch('/api/logs/reset',{method:'POST',headers:{'X-Army-Reset':'confirmed'},signal:AbortSignal.timeout(4000)});
+      if (response.status !== 202) throw new Error('Reset unavailable');
+      if (resetPending) {
+        $('reset-message').textContent = 'Waiting for the collector to clear logs…';
+        resetTimer = setTimeout(() => finishReset('Reset not confirmed. Check that the collector is running.'),20000);
+      }
+    } catch {
+      finishReset('Reset request failed. Check the dashboard connection and reset access.');
+    }
+  });
+  fetch('/api/reset-access',{cache:'no-store',signal:AbortSignal.timeout(4000)})
+    .then(r => r.ok ? r.json() : null)
+    .then(data => { resetAllowed = data?.allowed === true; finishReset(resetAllowed ? '' : 'Reset unavailable from this address.'); if (cached && feedAvailable) render(cached); })
+    .catch(() => finishReset('Could not check reset access.'));
+  fetch('/api/commands/access',{cache:'no-store',signal:AbortSignal.timeout(4000)})
+    .then(r => r.ok ? r.json() : null)
+    .then(data => { commandsEnabled = data?.enabled === true; if (cached && feedAvailable) render(cached); })
+    .catch(() => {});
+  poll(true);
+})();
+</script>
+</html>
