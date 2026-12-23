@@ -31,7 +31,8 @@ Replace the hostname and placeholders with your own settings. The hostname must 
 ## What you can monitor
 
 - Account and class, connection status, loaded script, location, balances, counters, and recent script logs, when the worker reports them. The same account appears once; conflicting live workers block game actions for that account.
-- Script is the default sort, with accounts ordered by location within each script group. Status appears as a record border; shared locations tint the status cell. The collapsed Legend labels the fields.
+- Script is the default sort, with accounts ordered by location within each script group. Shared running or paused scripts give the records a matching gradient; shared places highlight the Location cell. Status uses text and a record border, not its own fill. The collapsed Legend labels the fields.
+- The Quest cell shows orange for active or auto-registered quests reported by the worker and green for a completion observed during this session when no quest is active. The worker provides a completion count, not the completed quest's name. The log icon still opens the account's logs.
 - Rates are estimates. Net GPM tracks the net balance change over a full filtered minute, including spending; KPM is kills per minute and QPM is quest completions per minute. Hover, focus, or tap for hourly projections.
 - Logs are captured by default in memory (up to 50 new lines per account). Timestamps show when the collector observed the line. Bursts or repeated lines may be missed. Common secret-like lines are hidden, but automatic redaction cannot identify arbitrary secrets. Set `VIBESKUA_SHOW_LOGS=0` to opt out for the current launch.
 - Reset collected logs and Reset performance baseline are separate actions. The baseline starts a new comparison window without changing native game counters, balances, or logs. Both are in-memory; restarts end the session.

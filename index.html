@@ -19,13 +19,14 @@
   #hint{margin:.8rem 0;color:var(--dim)}
   .scroll{overflow-x:auto} .sheet{min-width:69rem;border-block:1px solid var(--line);--account-tracks:minmax(10rem,1.2fr) minmax(9rem,.95fr) minmax(7.5rem,.85fr) minmax(21rem,1.6fr) minmax(11.5rem,1.35fr) minmax(8rem,.9fr)}
   .row{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--status-border,var(--line));margin-bottom:.25rem;background:var(--sheet);animation:arrive .4s ease-out}
+  .row{background-image:linear-gradient(90deg,var(--script-tint,transparent),transparent 82%)}
   .group-heading,.group-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .65rem}
   .group-heading{padding:.45rem .85rem .35rem;border-bottom:1px solid var(--line);margin:0;color:var(--ink);font-size:.85rem;font-weight:620;animation:arrive .24s ease-out}
   .group-heading:not(:first-child){margin-top:.5rem}
   .group-heading small{color:var(--dim);font-weight:400}
   .row[data-status=working]{--status-text:#82e6a4;--status-border:#315340}
-  .row[data-status=standby]{--status-fill:#593817;--status-text:#ffbc84;--status-border:#915e32}
-  .row[data-status=logged-out],.row[data-status=unreachable]{--status-fill:#462328;--status-text:#ff9da2;--status-border:#734148}
+  .row[data-status=standby]{--status-text:#ffbc84;--status-border:#915e32}
+  .row[data-status=logged-out],.row[data-status=unreachable]{--status-text:#ff9da2;--status-border:#734148}
   .row[data-status=unreachable] .band{color:var(--dim)}
   .row::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
   .row[data-death]::after{box-shadow:inset 0 0 24px 2px #ff3344;background:#ff273e;animation:death 3s ease-out both}
@@ -44,7 +45,11 @@
   .working-dots{display:none;width:3ch;font-family:var(--mono);animation:working-dots 4s steps(3,end) infinite}
   .row[data-status=working] .working-dots{display:inline-block}
   @keyframes working-dots{0%{clip-path:inset(0 100% 0 0)}75%,100%{clip-path:inset(0 0 0 0)}}
-  .status-cell{background:var(--shared-place,var(--status-fill,transparent))}
+  .location{background:linear-gradient(90deg,transparent,var(--place-tint,transparent));box-shadow:inset 0 -2px var(--place-edge,transparent)}
+  .quest-cell{display:flex;align-items:center;gap:.25rem}
+  .quest-cell [data-field=quest]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .quest-cell[data-quest=active]{background:#593817;color:#ffce9b}
+  .quest-cell[data-quest=done]{background:#213f30;color:#a6ecc3}
   .muted{color:var(--dim);font-size:.88rem} .metrics{font-variant-numeric:tabular-nums;font-size:.83rem}
   [data-field=balance]>span:first-child{color:#ffc44d}
   .command-phase{color:#c4d5f2;font-size:.8rem}
@@ -157,14 +162,14 @@
       <span class="cell" data-field="quests"></span>
       <span class="cell" data-field="uptime"></span>
       <button type="button" class="cell rate-cell" data-field="rates" aria-expanded="false" aria-controls="hourly-rates"></button>
-      <button type="button" class="cell log" data-field="log" aria-expanded="false"></button>
+      <div class="cell quest-cell"><span data-field="quest"></span><button type="button" class="log" data-field="log" aria-label="Toggle account logs" aria-expanded="false">☰</button></div>
     </div>
     <ol class="logs" hidden tabindex="0" aria-label="Recent script logs"></ol>
   </article></template>
   <details class="legend"><summary>Legend</summary>
     <div class="scroll"><table aria-label="Example account record and field names"><tbody>
       <tr><td>Username · Class / rank</td><td>Status · Time in state</td><td>Server · Relogs</td><td>Script · State · Runtime</td><td>Map · Cell</td><td>Relogin · Stop · Reset</td></tr>
-      <tr><td>AC · Gold balance</td><td>Kills · Deaths</td><td>Quest completions · Drops</td><td>Uptime · Last Drop · Last Death</td><td title="Net gold balance change, kills and completed quests per minute">Net GPM · KPM · QPM</td><td>Account logs</td></tr>
+      <tr><td>AC · Gold balance</td><td>Kills · Deaths</td><td>Quest completions · Drops</td><td>Uptime · Last Drop · Last Death</td><td title="Net gold balance change, kills and completed quests per minute">Net GPM · KPM · QPM</td><td>Quest activity · Log toggle</td></tr>
     </tbody></table></div>
   </details>
 </main>
@@ -349,10 +354,14 @@
       }
     }
   }
-  function groupColors(rows) {
+  function scriptColorKey(row) {
+    return row.state === 'fresh' && row.client.game_state === 'reported_online' &&
+      ['running','paused'].includes(row.client.script_state) ? row.client.script?.trim().toLowerCase() : null;
+  }
+  function groupColors(rows,keyFor) {
     const counts = new Map();
     for (const row of rows) {
-      const key = locationKey(row);
+      const key = keyFor(row);
       if (key) counts.set(key,(counts.get(key) || 0) + 1);
     }
     const colors = new Map(), taken = new Set();
@@ -408,7 +417,7 @@
     });
     return {node,fields,list,actions:node.querySelector('.row-commands'),logKey:null,deaths:null,deathTimer:null,status:null,since:null,coinSample:null,standbySince:null,standbyAlerted:false,move:null};
   }
-  function paint(view,row,color,online) {
+  function paint(view,row,scriptColor,placeColor,online) {
     const d = row.client;
     const status = row.state !== 'fresh' ? 'unreachable' : d.game_state === 'reported_offline' ? 'logged-out' :
       d.game_state === 'reported_online' && d.script_state === 'running' ? 'working' : 'standby';
@@ -457,8 +466,10 @@
     parts('uptime',`Uptime ${duration(metrics.uptime_seconds)}`,`Last Drop ${d.last_drop_age_seconds == null ? '—' : `${duration(d.last_drop_age_seconds)} ago`}`,`Last death ${d.last_death_age_seconds == null ? '—' : `${duration(d.last_death_age_seconds)} ago`}`);
     parts('rates',`Net GPM ${number(metrics.net_gpm)}`,`KPM ${number(metrics.kills_per_minute)}`,`QPM ${number(metrics.quests_per_minute)}`);
     view.fields.rates.hourly = {'hourly-gold':metrics.net_gpm,'hourly-kills':metrics.kills_per_minute,'hourly-quests':metrics.quests_per_minute};
-    if (color) view.node.style.setProperty('--shared-place',`${color}40`);
-    else view.node.style.removeProperty('--shared-place');
+    for (const [key,value] of [['--script-tint',scriptColor && `${scriptColor}48`],['--place-tint',placeColor && `${placeColor}50`],['--place-edge',placeColor]]) {
+      if (value) view.node.style.setProperty(key,value);
+      else view.node.style.removeProperty(key);
+    }
     if (row.state === 'fresh' && d.last_death_age_seconds != null && d.last_death_age_seconds <= 7 && view.deaths !== d.deaths) {
       clearTimeout(view.deathTimer);
       view.node.removeAttribute('data-death');
@@ -468,7 +479,14 @@
     }
     view.deaths = d.deaths;
     const lines = Array.isArray(d.logs) ? d.logs : [];
-    val('log',lines.length ? `Log ${d.log_total ?? lines.length} ▾ ${lines.at(-1)}` : Array.isArray(d.logs) ? 'No new logs' : 'Logs off');
+    const freshQuest = online && row.state === 'fresh' && d.game_state === 'reported_online';
+    const active = freshQuest && Array.isArray(d.active_quests) ? d.active_quests : [];
+    const done = freshQuest && Number.isFinite(d.last_quest_age_seconds);
+    view.fields.quest.parentElement.dataset.quest = active.length ? 'active' : done ? 'done' : 'none';
+    val('quest',active.length ? `${active[0]}${active.length > 1 ? ` +${active.length-1}` : ''}` : done ? `Done ${duration(d.last_quest_age_seconds)} ago` : 'Quest —');
+    if (active.length) view.fields.quest.title = `Active or auto-registered: ${active.join(', ')}`;
+    else if (done) view.fields.quest.title = 'Quest completion observed; the worker does not report the completed quest name.';
+    view.fields.log.title = lines.length ? `Toggle logs (${d.log_total ?? lines.length})` : Array.isArray(d.logs) ? 'No new logs' : 'Logs off';
     view.fields.log.disabled = !lines.length;
     if (!lines.length) { view.list.hidden = true; view.fields.log.setAttribute('aria-expanded','false'); }
     const logKey = JSON.stringify([lines,d.log_seen_at]);
@@ -530,7 +548,7 @@
       if (mode !== 'name') { const place = compareLocations(a,b); if (place) return place; }
       return a.row.client.username.localeCompare(b.row.client.username);
     });
-    const sheet = $('workers'), colors = groupColors(rows), used = new Set(), usedHeadings = new Set(), order = [];
+    const sheet = $('workers'), places = groupColors(rows,locationKey), scripts = groupColors(rows,scriptColorKey), used = new Set(), usedHeadings = new Set(), order = [];
     const groupKey = item => mode === 'script' ? item.script : item.location;
     const groupRows = new Map();
     for (const item of items) {
@@ -564,7 +582,7 @@
       used.add(item.key);
       if (!views.has(item.key)) views.set(item.key,makeView());
       const view = views.get(item.key);
-      paint(view,item.row,online ? colors.get(item.location) : null,online);
+      paint(view,item.row,online ? scripts.get(scriptColorKey(item.row)) : null,online ? places.get(item.location) : null,online);
       syncActions(view.actions,'row',[item.row]);
       order.push(view.node);
     }

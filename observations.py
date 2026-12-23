@@ -119,6 +119,7 @@ class Observations:
         self.script_key = None
         self.last_drop = None
         self.script_started = None
+        self.last_quest = None
         self.rates = deque(maxlen=32)
         self.gold_rate = GoldRate()
 
@@ -139,8 +140,11 @@ class Observations:
         present = data['game_state'] != 'reported_offline'
         reset = any(type(data.get(key)) is int and type(old.get(key)) is int and data[key] < old[key]
                     for key in ('kills', 'deaths', 'relogins', 'uptime_seconds'))
-        if type(data.get('quests_completed')) is int and type(old.get('quests_completed')) is int and data['quests_completed'] < old['quests_completed']:
+        quests, previous_quests = data.get('quests_completed'), old.get('quests_completed')
+        both_quest_counts = type(quests) is int and type(previous_quests) is int
+        if both_quest_counts and quests < previous_quests:
             self.rates = deque(((t,g,k,None) for t,g,k,_ in self.rates), maxlen=32)
+            self.last_quest = None
         account_changed = bool(old) and old['username'].casefold() != data['username'].casefold()
         relogged = bool(old) and old.get('relogins') != data.get('relogins')
         continuous = (bool(old) and not account_changed and not relogged
@@ -154,6 +158,7 @@ class Observations:
         if not continuous:
             self.rates.clear()
             self.gold_rate.clear()
+            self.last_quest = None
         if reset or account_changed:
             self.last_death = None
         if account_changed:
@@ -165,6 +170,8 @@ class Observations:
         if present and continuous and type(data.get('deaths')) is int and type(old.get('deaths')) is int and data['deaths'] > old['deaths']:
             self.last_death = now
         if continuous and data['game_state'] == old['game_state'] == 'reported_online':
+            if both_quest_counts and quests > previous_quests:
+                self.last_quest = now
             drops, previous_drops = data.get('drops'), old.get('drops')
             if type(drops) is int and type(previous_drops) is int and drops > previous_drops:
                 self.last_drop = now
@@ -214,6 +221,7 @@ class Observations:
             'worker_status_age_seconds': age(self.status_since),
             'last_death_age_seconds': age(self.last_death),
             'last_drop_age_seconds': age(self.last_drop),
+            'last_quest_age_seconds': age(self.last_quest),
             'script_run_seconds': age(self.script_started, self.last_sample),
             'net_gpm': self.gold_rate.rate(),
             'kills_per_minute': rate(2),

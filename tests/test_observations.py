@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from monitor import read_sample
+from monitor import public_status, read_sample
 from observations import Observations
 
 
@@ -9,6 +9,24 @@ class ObservationsTests(unittest.TestCase):
     def data(self, **changes):
         return dict({'username':'Example','game_state':'reported_online','script_state':'running',
                      'script':'farm.cs','kills':10,'deaths':5,'gold':500,'relogins':0}, **changes)
+
+    def test_quest_status_exposes_only_bounded_active_names(self):
+        status = dict(username='Example', logged_in=True, playing=True, script_running=True,
+                      script_paused=False, script_logs=[], active_quests=[
+                          {'id': 1, 'name': '  First  Quest ', 'requirements': ['not forwarded']},
+                          {'id': 1, 'name': 'duplicate'}, {'id': 2, 'name': 'https://example.invalid/'},
+                          {'id': True, 'name': 'invalid'}, None])
+        self.assertEqual(public_status(status, None)['active_quests'], ['First Quest', 'Quest #2'])
+        self.assertEqual(public_status(dict(status, playing=False), None)['active_quests'], [])
+
+    def test_quest_done_only_after_confirmed_counter_increase(self):
+        o = Observations()
+        for time, count, age in [(0, 42, None), (5, 42, None), (10, 43, 0), (15, 43, 5), (20, 0, None)]:
+            o.observe(self.data(quests_completed=count), time)
+            self.assertEqual(o.details(time)['last_quest_age_seconds'], age)
+        o.miss(25)
+        o.observe(self.data(quests_completed=99), 30)
+        self.assertIsNone(o.details(30)['last_quest_age_seconds'])
 
     def test_rate_death_and_persistence_through_outage(self):
         o = Observations()

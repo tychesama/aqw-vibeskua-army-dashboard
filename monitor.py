@@ -90,6 +90,19 @@ def public_status(data, expected_username):
         script = script_value.replace('\\', '/').rsplit('/', 1)[-1].strip()[:160] or None
     script_state = ('paused' if data['script_paused'] else 'running') if data['script_running'] else ('loaded' if script else 'stopped')
     game_state = 'reported_online' if data['logged_in'] and data['playing'] else ('reported_logged_in' if data['logged_in'] else 'reported_offline')
+    active_quests = []
+    reported_quests = data.get('active_quests')
+    if game_state == 'reported_online' and isinstance(reported_quests, list):
+        seen = set()
+        for quest in reported_quests[:64]:
+            if not isinstance(quest, dict):
+                continue
+            quest_id, name = quest.get('id'), quest.get('name')
+            if type(quest_id) is not int or not 0 < quest_id <= 2**31 - 1 or quest_id in seen:
+                continue
+            seen.add(quest_id)
+            name = ' '.join(name.split())[:160] if isinstance(name, str) else ''
+            active_quests.append(name if name and not LOG_SENSITIVE.search(name) else f'Quest #{quest_id}')
     return {
         'username': username, 'game_state': game_state, 'script_state': script_state,
         'script': script, 'server': text('server'), 'map': text('map'),
@@ -98,6 +111,7 @@ def public_status(data, expected_username):
         'class_rank': count('class_rank'), 'room_id': count('room_id'),
         'coins': count('coins'), 'relogins': count('relogins'), 'drops': count('drops'),
         'quests_completed': count('quests_completed'), 'uptime_seconds': count('uptime_seconds'),
+        'active_quests': active_quests,
     }
 
 
