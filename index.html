@@ -19,14 +19,14 @@
   #hint{margin:.8rem 0;color:var(--dim)}
   .scroll{overflow-x:auto} .sheet{min-width:69rem;border-block:1px solid var(--line);--account-tracks:minmax(10rem,1.2fr) minmax(9rem,.95fr) minmax(7.5rem,.85fr) minmax(21rem,1.6fr) minmax(11.5rem,1.35fr) minmax(8rem,.9fr)}
   .row{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--status-border,var(--line));margin-bottom:.25rem;background:var(--sheet);animation:arrive .4s ease-out}
-  .row{background-image:linear-gradient(90deg,var(--script-tint,transparent),transparent 82%)}
+  .row{background-image:linear-gradient(112deg,var(--script-tint,transparent),transparent 54%);box-shadow:inset 2px 0 var(--script-accent,transparent)}
   .group-heading,.group-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .65rem}
   .group-heading{padding:.45rem .85rem .35rem;border-bottom:1px solid var(--line);margin:0;color:var(--ink);font-size:.85rem;font-weight:620;animation:arrive .24s ease-out}
   .group-heading:not(:first-child){margin-top:.5rem}
   .group-heading small{color:var(--dim);font-weight:400}
-  .row[data-status=working]{--status-text:#82e6a4;--status-border:#315340}
-  .row[data-status=standby]{--status-text:#ffbc84;--status-border:#915e32}
-  .row[data-status=logged-out],.row[data-status=unreachable]{--status-text:#ff9da2;--status-border:#734148}
+  .row[data-status=working]{--status-text:#64f0a5;--status-border:#315340}
+  .row[data-status=standby]{--status-text:#ffb054;--status-border:#79502c}
+  .row[data-status=logged-out],.row[data-status=unreachable]{--status-text:#ff899e;--status-border:#734148}
   .row[data-status=unreachable] .band{color:var(--dim)}
   .row::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
   .row[data-death]::after{box-shadow:inset 0 0 24px 2px #ff3344;background:#ff273e;animation:death 3s ease-out both}
@@ -48,8 +48,8 @@
   .location{background:linear-gradient(90deg,transparent,var(--place-tint,transparent));box-shadow:inset 0 -2px var(--place-edge,transparent)}
   .quest-cell{display:flex;align-items:center;gap:.25rem}
   .quest-cell [data-field=quest]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .quest-cell[data-quest=active]{background:#593817;color:#ffce9b}
-  .quest-cell[data-quest=done]{background:#213f30;color:#a6ecc3}
+  .quest-cell[data-quest=active]{background:#3a291d;color:#ffc278}
+  .quest-cell[data-quest=done]{background:#1c322a;color:#85efb7}
   .muted{color:var(--dim);font-size:.88rem} .metrics{font-variant-numeric:tabular-nums;font-size:.83rem}
   [data-field=balance]>span:first-child{color:#ffc44d}
   .command-phase{color:#c4d5f2;font-size:.8rem}
@@ -104,17 +104,42 @@
   .command-result{border-top:1px solid var(--line);padding:.5rem .65rem;overflow-wrap:anywhere}
   .alert-list{max-height:47dvh;overflow:auto;list-style:none;padding:0;margin:0}
   .alert-item{border-top:1px solid var(--line);border-left:3px solid var(--notice);box-shadow:inset 8px 0 18px -13px var(--notice);padding:.62rem .8rem;overflow-wrap:anywhere}
-  @media(max-width:680px){
-    main{width:calc(100% - 1rem)}
-    .sheet{min-width:0;--account-tracks:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.94fr)}
-    .band{padding:0 .2rem}
-    .cell{padding:.3rem .35rem;font-size:.76rem}
-    .cell.pieces,.cell.parts{gap:0 .45rem}
-    .cell:nth-child(3n){border-right:0}
-    .row-commands{gap:.2rem}
-    .row-commands button{width:1.5rem;height:1.5rem;flex:none}
-    .muted{font-size:.74rem}
-    button.log{border-left:0;white-space:nowrap}
+  @media(max-width:760px){
+    main{width:calc(100% - 1.25rem);margin:1rem auto 1.5rem}
+    header{align-items:start;gap:.35rem;flex-direction:column}
+    .header-meta{text-align:left}
+    .summary-side{width:100%;justify-content:space-between;gap:.5rem}
+    .summary>span:empty{display:none}
+    .sort select,.alarm-toggle,.toolbar button,.group-heading button,.acknowledge{min-height:44px}
+    .command-form input{min-height:44px;font-size:16px}
+    .toolbar{gap:.5rem}
+    .sheet{min-width:0;--account-tracks:repeat(2,minmax(0,1fr));border:0}
+    .row{border-radius:.65rem;margin-bottom:.75rem}
+    .group-heading{padding:.65rem .1rem .5rem;border:0;overflow-wrap:anywhere}
+    .group-title{min-width:0}
+    .band{gap:.12rem .6rem;padding:.55rem .7rem}
+    .metrics{font-size:.86rem}
+    .cell,.cell.pieces,.cell.parts,.cell.parts[data-field=uptime]{padding:.28rem 0;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-align:left;border:0;justify-content:start;align-items:baseline;flex-wrap:wrap;gap:.16rem .5rem}
+    .cell span{overflow:visible}
+    .account-cell,.status-cell,[data-field=script],.row-commands,[data-field=uptime],button.rate-cell,.quest-cell{grid-column:1/-1}
+    .cell.account-cell{display:grid;gap:.1rem}
+    .account-cell .primary{font-size:1.05rem}
+    .cell.status-cell{padding-bottom:.45rem}
+    .band:not(.metrics) [data-field=script]{order:1}
+    .band:not(.metrics) :is([data-field=server],[data-field=location]){order:2}
+    .band:not(.metrics) .row-commands{order:3}
+    .cell.location.parts{padding-inline:.35rem}
+    [data-field=uptime]>span{flex:0 1 auto}
+    .row-commands button{width:44px;height:44px;flex:none}
+    .row-commands .command-phase{white-space:normal}
+    button.cell.rate-cell,.cell.quest-cell{min-height:44px;padding:.25rem .5rem;border:1px solid var(--line);border-radius:.3rem;align-items:center}
+    .cell.quest-cell{align-items:center;gap:.35rem;margin-top:.25rem;flex-wrap:nowrap}
+    .quest-cell [data-field=quest]{overflow:visible;font-size:.86rem}
+    button.log{min-width:44px;min-height:44px;border:0}
+    .legend summary{padding:.65rem 0}
+    .legend table,.legend tbody{display:block}
+    .legend tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .legend td{text-align:left;overflow-wrap:anywhere}
   }
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}.rate-cell::before{transition:none}.row[data-death]::after{opacity:.22}}
 </style>
@@ -149,7 +174,7 @@
   </dialog>
   <template id="row-template"><article class="row">
     <div class="band">
-      <span class="cell pieces"><span class="primary" data-field="username"></span><span class="muted" data-field="class"></span></span>
+      <span class="cell pieces account-cell"><span class="primary" data-field="username"></span><span class="muted" data-field="class"></span></span>
       <span class="cell pieces status-cell"><span class="status-wrap"><span class="status" data-field="status"></span><span class="working-dots" aria-hidden="true">...</span></span><span class="muted duration" data-field="age"></span></span>
       <span class="cell" data-field="server"></span>
       <span class="cell" data-field="script"></span>
@@ -190,7 +215,7 @@
   const labels = {unconfigured:'No worker configured',waiting:'Looking for workers',no_workers:'No workers found',discovery_error:'Worker discovery unavailable',unreachable:'Worker unavailable',partial:'Some workers are unreachable',stale:'Showing last known readings',dashboard_error:'Dashboard unavailable'};
   const hints = {unconfigured:'Run the dashboard inside Windows to discover VibeSkua workers.',no_workers:'Open a VibeSkua tab and check that Remote Control Server is enabled.',discovery_error:'Windows could not list the worker ports.',unreachable:'Check that VibeSkua workers are running with Remote Control Server enabled.'};
   const scripts = {running:'Running',paused:'Paused',stopped:'Stopped',loaded:'Loaded'};
-  const palette = ['#87a8ff','#65d6bd','#cb91fe','#f7ce6c','#72c9ff','#ef9fc9','#b8d57e','#f1ae81','#aba5ff','#81d6e8','#e4a6a9','#ced889'];
+  const palette = ['#6da5ff','#45e3be','#c88aff','#ffd363','#58cbff','#ff8fcb','#a7e567','#ffad68','#a49aff','#5ce1ef','#ff859c','#d7ec77'];
   const views = new Map();
   const headings = new Map();
   const stateNames = {working:'Working',standby:'Standby','logged-out':'Logged Out',unreachable:'Unreachable'};
@@ -466,7 +491,7 @@
     parts('uptime',`Uptime ${duration(metrics.uptime_seconds)}`,`Last Drop ${d.last_drop_age_seconds == null ? '—' : `${duration(d.last_drop_age_seconds)} ago`}`,`Last death ${d.last_death_age_seconds == null ? '—' : `${duration(d.last_death_age_seconds)} ago`}`);
     parts('rates',`Net GPM ${number(metrics.net_gpm)}`,`KPM ${number(metrics.kills_per_minute)}`,`QPM ${number(metrics.quests_per_minute)}`);
     view.fields.rates.hourly = {'hourly-gold':metrics.net_gpm,'hourly-kills':metrics.kills_per_minute,'hourly-quests':metrics.quests_per_minute};
-    for (const [key,value] of [['--script-tint',scriptColor && `${scriptColor}48`],['--place-tint',placeColor && `${placeColor}50`],['--place-edge',placeColor]]) {
+    for (const [key,value] of [['--script-tint',scriptColor && `${scriptColor}10`],['--script-accent',scriptColor && `${scriptColor}b3`],['--place-tint',placeColor && `${placeColor}16`],['--place-edge',placeColor]]) {
       if (value) view.node.style.setProperty(key,value);
       else view.node.style.removeProperty(key);
     }
